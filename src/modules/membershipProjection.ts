@@ -3,7 +3,7 @@
  *
  * stellar owns "who may see community X"; korin owns the IRC substrate that
  * enforces it. This module answers the first half and pushes it: for each
- * PRIVATE community, the complete set of eligible **verified** IRC nicks, sent
+ * privately routed community, the complete set of eligible **verified** IRC nicks, sent
  * to korin's `POST /irc/membership`, which overwrites its channel ACL from it.
  *
  * korin's copy is a **disposable materialized view** — replaced, never diffed —
@@ -21,6 +21,7 @@
  * up to one interval. Never access.
  */
 import { prisma } from '../lib/prisma';
+import { privateAnnounceWhere } from './announceRouting';
 import { korin } from './config';
 import { listCommunityMembers } from './communityAccess';
 import { getLogger } from './logging';
@@ -30,12 +31,12 @@ const log = getLogger('membershipProjection');
 /**
  * Every community whose announces route to a gated channel.
  *
- * PUBLIC communities are excluded because they have no `#c-<id>` to gate —
+ * Open communities set to PUBLIC are excluded because they have no `#c-<id>` to gate —
  * their lines go to the `#announce` firehose, which has no ACL to project.
  */
 export const listPrivateCommunityIds = async (): Promise<number[]> => {
   const rows = await prisma.community.findMany({
-    where: { announceVisibility: 'PRIVATE' },
+    where: privateAnnounceWhere,
     select: { id: true },
     orderBy: { id: 'asc' }
   });

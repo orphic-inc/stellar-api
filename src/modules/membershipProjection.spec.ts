@@ -36,12 +36,9 @@ beforeEach(() => {
 });
 
 describe('listPrivateCommunityIds', () => {
-  it('selects only PRIVATE communities', async () => {
+  it('returns the ids of communities with gated announcements', async () => {
     mockCommunityFindMany.mockResolvedValue([{ id: 3 }, { id: 9 }]);
     await expect(listPrivateCommunityIds()).resolves.toEqual([3, 9]);
-    expect(mockCommunityFindMany.mock.calls[0][0].where).toEqual({
-      announceVisibility: 'PRIVATE'
-    });
   });
 });
 

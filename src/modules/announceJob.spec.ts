@@ -46,6 +46,7 @@ const item = (id: number): AnnounceItem => ({
   artists: ['Artist'],
   community: null,
   communityId: null,
+  registrationStatus: null,
   announceVisibility: null,
   type: 'FLAC',
   createdAt: new Date('2026-06-15T00:00:00Z'),

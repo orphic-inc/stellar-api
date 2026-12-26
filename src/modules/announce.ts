@@ -8,8 +8,9 @@
  * korin's `POST /irc/announce` (templateType `minimal`). Notify-and-link (#136):
  * the item link points at the release page, never a tokenized download URL.
  */
-import type { AnnounceVisibility } from '@prisma/client';
+import type { AnnounceVisibility, RegistrationStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { announcesPrivately } from './announceRouting';
 import { korin, email } from './config';
 import { getLogger } from './logging';
 import {
@@ -41,6 +42,7 @@ export interface AnnounceItem {
    * IRC channel sees the line, never who may download.
    */
   announceVisibility: AnnounceVisibility | null;
+  registrationStatus: RegistrationStatus | null;
   type: string;
   createdAt: Date;
   link: string;
@@ -68,14 +70,13 @@ export interface AnnounceTarget {
  * Derive the routing target for an item, or `undefined` for the public path.
  *
  * Omitted and `PUBLIC` are equivalent to korin — both mean the `#announce`
- * firehose — so a contribution with no community, or one in a public community,
- * sends no target at all and the push is byte-identical to the pre-ADR-0030
- * body. That is what makes this extension backward-compatible.
+ * firehose. Omit the target for an open community set to PUBLIC or a release
+ * without a community to preserve the pre-ADR-0030 wire format.
  */
 export const announceTarget = (
   item: AnnounceItem
 ): AnnounceTarget | undefined => {
-  if (item.communityId === null || item.announceVisibility !== 'PRIVATE') {
+  if (item.communityId === null || !announcesPrivately(item)) {
     return undefined;
   }
   return { visibility: 'PRIVATE', community: item.communityId };
@@ -99,7 +100,12 @@ export const getNewAnnounceItems = async (
         select: {
           title: true,
           community: {
-            select: { id: true, name: true, announceVisibility: true }
+            select: {
+              id: true,
+              name: true,
+              registrationStatus: true,
+              announceVisibility: true
+            }
           }
         }
       },
@@ -114,6 +120,7 @@ export const getNewAnnounceItems = async (
     artists: c.collaborators.map((a) => a.name),
     community: c.release.community?.name ?? null,
     communityId: c.release.community?.id ?? null,
+    registrationStatus: c.release.community?.registrationStatus ?? null,
     announceVisibility: c.release.community?.announceVisibility ?? null,
     type: c.type,
     createdAt: c.createdAt,

@@ -54,6 +54,11 @@ All notable changes to stellar-api are documented here.
   - The uploader's own `GET /contributions` keeps the field, declared as the new `OwnContribution`.
   - A source-scan spec, `contributionDownloadUrl.spec.ts`, fails on any new query that comes back holding the URL.
 
+### Fixed
+
+- **Invite-only and closed communities now announce in their members' IRC channel** (#928). Both delivery and periodic membership reconciliation previously relied on the stored visibility alone, which defaults to public. Open communities keep their setting. No migration is needed. Earlier public messages remain visible.
+  - **Deploy:** watch the first announce cycle. If korin refuses a private push with 503, the shared cursor pauses delivery for all communities until retry succeeds.
+
 ## [0.10.2] — 2026-10-02
 
 ### Changed

@@ -60,6 +60,7 @@ async function user(username: string, ircNick: string | null) {
 
 async function community(
   name: string,
+  registrationStatus: RegistrationStatus,
   announceVisibility: 'PUBLIC' | 'PRIVATE',
   consumerIds: number[]
 ) {
@@ -68,7 +69,7 @@ async function community(
       name,
       image: '',
       type: CommunityType.Music,
-      registrationStatus: RegistrationStatus.closed,
+      registrationStatus,
       announceVisibility
     }
   });
@@ -99,13 +100,24 @@ async function seed() {
   const bob = await user('bob', 'bob');
   const carol = await user('carol', null);
   const dave = await user('dave', 'dave');
-  const privateClub = await community('Private Club', 'PRIVATE', [
-    alice.id,
-    bob.id,
-    carol.id
-  ]);
-  const squatClub = await community('Squat Club', 'PUBLIC', [alice.id]);
-  const openHouse = await community('Open House', 'PUBLIC', [alice.id]);
+  const privateClub = await community(
+    'Private Club',
+    RegistrationStatus.closed,
+    'PRIVATE',
+    [alice.id, bob.id, carol.id]
+  );
+  const squatClub = await community(
+    'Squat Club',
+    RegistrationStatus.open,
+    'PUBLIC',
+    [alice.id]
+  );
+  const openHouse = await community(
+    'Open House',
+    RegistrationStatus.open,
+    'PUBLIC',
+    [alice.id]
+  );
   console.log(
     JSON.stringify({ privateClub, squatClub, openHouse, dave: dave.id })
   );
