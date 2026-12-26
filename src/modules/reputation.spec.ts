@@ -636,7 +636,10 @@ describe('getReputation', () => {
       consumed: 0n
     });
     mockPrismaFriend.count.mockResolvedValue(0);
-    const oldEnough = new Date(NOW.getTime() - 3 * YEAR_MS);
+    // getReputation classifies dormancy against the current clock, so keep the
+    // "recent login" fixture recent on the day the suite runs too.
+    const now = new Date();
+    const oldEnough = new Date(now.getTime() - 3 * YEAR_MS);
     mockPrismaInviteTree.findMany.mockResolvedValue([
       // active + contributing + long-lived, no warnings, recent login
       {
@@ -644,7 +647,7 @@ describe('getReputation', () => {
           disabled: false,
           contributed: 5n,
           dateRegistered: oldEnough,
-          lastLogin: NOW,
+          lastLogin: now,
           warnings: []
         }
       },
@@ -654,7 +657,7 @@ describe('getReputation', () => {
           disabled: true,
           contributed: 9n,
           dateRegistered: oldEnough,
-          lastLogin: NOW,
+          lastLogin: now,
           warnings: []
         }
       }
