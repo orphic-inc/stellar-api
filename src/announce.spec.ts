@@ -31,6 +31,7 @@ const item: AnnounceItem = {
   artists: ['Radiohead', 'Nigel & "friends"'],
   community: 'Music',
   communityId: 5,
+  registrationStatus: 'open',
   announceVisibility: 'PUBLIC',
   type: 'FLAC',
   createdAt: new Date('2026-06-15T00:00:00Z'),
@@ -59,6 +60,7 @@ describe('renderAnnounceRss — byte-for-byte (#262)', () => {
     releaseId: 9,
     title: 'OK <Computer>',
     communityId: 5,
+    registrationStatus: 'open' as const,
     announceVisibility: 'PUBLIC' as const,
     link: 'https://stellar.test/releases/9?a=1&b=2'
   };
@@ -85,6 +87,7 @@ describe('renderAnnounceRss — byte-for-byte (#262)', () => {
         artists: [],
         community: null,
         communityId: null,
+        registrationStatus: null,
         announceVisibility: null,
         type: 'mp3',
         createdAt: new Date('2026-06-16T12:34:56Z')
@@ -174,7 +177,12 @@ describe('getNewAnnounceItems', () => {
         createdAt: new Date('2026-06-15T00:00:00Z'),
         release: {
           title: 'Kid A',
-          community: { id: 5, name: 'Music', announceVisibility: 'PRIVATE' }
+          community: {
+            id: 5,
+            name: 'Music',
+            registrationStatus: 'invite',
+            announceVisibility: 'PRIVATE'
+          }
         },
         collaborators: [{ name: 'Radiohead' }]
       }
@@ -188,6 +196,7 @@ describe('getNewAnnounceItems', () => {
       artists: ['Radiohead'],
       community: 'Music',
       communityId: 5,
+      registrationStatus: 'invite',
       announceVisibility: 'PRIVATE',
       type: 'FLAC',
       createdAt: new Date('2026-06-15T00:00:00Z'),
@@ -214,7 +223,7 @@ describe('getNewAnnounceItems', () => {
 });
 
 // ADR-0030 Decision 3 — the routing target. Two properties matter and are
-// tested separately: that PRIVATE routes, and that everything else sends a body
+// tested separately: gated lines route privately and public ones send a body
 // byte-identical to the pre-ADR-0030 one. The second is what makes the contract
 // extension backward-compatible, and it is the easier of the two to break.
 describe('announceTarget (ADR-0030 Decision 3)', () => {
@@ -255,6 +264,15 @@ describe('publishAnnounceItem target routing', () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
   });
 
+  it.each(['invite', 'closed'] as const)(
+    'routes %s releases privately even with the PUBLIC default',
+    async (registrationStatus) => {
+      const restricted = { ...item, registrationStatus };
+      await publishAnnounceItem(restricted);
+      expect(bodyOf().target).toEqual({ visibility: 'PRIVATE', community: 5 });
+    }
+  );
+
   it('carries the target on a private announce', async () => {
     await publishAnnounceItem({
       ...item,
@@ -272,7 +290,13 @@ describe('publishAnnounceItem target routing', () => {
       communityId: 5,
       announceVisibility: 'PUBLIC'
     });
-    expect(bodyOf()).not.toHaveProperty('target');
+    expect((global.fetch as jest.Mock).mock.calls[0][1].body).toBe(
+      JSON.stringify({
+        xmlPayload: renderAnnounceRss([item]),
+        templateType: 'minimal',
+        environment: { osc8: false }
+      })
+    );
   });
 
   it('leaves the rest of the push body unchanged', async () => {

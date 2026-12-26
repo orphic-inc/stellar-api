@@ -14,6 +14,8 @@ import {
   listCommunityMembers,
   requestVisibleTo
 } from '../modules/communityAccess';
+import { announceTarget, getNewAnnounceItems } from '../modules/announce';
+import { listPrivateCommunityIds } from '../modules/membershipProjection';
 import { seedDefaultCommunity } from '../modules/bootstrap';
 import { listCommunityReleases } from '../modules/releaseBrowse';
 import { loadReleaseWorkbenchAuthority } from '../modules/releaseWorkbench/authority';
@@ -371,6 +373,29 @@ describe('contribution and request visibility follow their community (#697)', ()
     (await testPrisma.request.count({
       where: { AND: [{ id }, requestVisibleTo(viewerId)] }
     })) === 1;
+
+  it.each<[RegistrationStatus, AnnounceVisibility, boolean]>([
+    ['open', 'PUBLIC', false],
+    ['open', 'PRIVATE', true],
+    ['invite', 'PUBLIC', true],
+    ['invite', 'PRIVATE', true],
+    ['closed', 'PUBLIC', true],
+    ['closed', 'PRIVATE', true]
+  ])(
+    'routing and membership reconciliation agree for %s / %s (#928)',
+    async (status, visibility, gated) => {
+      const community = await createCommunity(status, undefined, visibility);
+      const release = await createRelease(community.id);
+      const contribution = await createContribution(release.id);
+      const [item] = await getNewAnnounceItems(contribution.id - 1);
+      expect(announceTarget(item)).toEqual(
+        gated ? { visibility: 'PRIVATE', community: community.id } : undefined
+      );
+      expect((await listPrivateCommunityIds()).includes(community.id)).toBe(
+        gated
+      );
+    }
+  );
 
   it('shows a contribution in a closed community to a member only', async () => {
     const member = await createUser('c-member');
